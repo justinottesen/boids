@@ -17,6 +17,14 @@ async function main() {
     }
 
     const canvas = document.querySelector('canvas');
+    const observer = new ResizeObserver(entries => {
+        const size = entries[0].contentBoxSize[0];
+        const max = device.limits.maxTextureDimension2D;
+        canvas.width = Math.max(1, Math.min(size.inlineSize, max));
+        canvas.height = Math.max(1, Math.min(size.blockSize, max));
+    });
+    observer.observe(canvas);
+
     const context = canvas.getContext('webgpu')
     const presentationFormat = navigator.gpu.getPreferredCanvasFormat();
     context.configure({
