@@ -1,4 +1,4 @@
-const FLOOR_HALF_SIZE = 50.0;
+const FLOOR_HALF_SIZE = 200.0;
 
 @group(0) @binding(0) var<uniform> viewProj: mat4x4f;
 
@@ -23,5 +23,7 @@ struct VSOutput {
 @fragment fn fs(in: VSOutput) -> @location(0) vec4f {
     let cell = floor(in.worldPos.xz);
     let checker = abs(cell.x + cell.y) % 2.0;
-    return vec4f(vec3f(checker), 1.0);
+    let dist = 1.0 / in.position.w;
+    let fog = smoothstep(20.0, 150.0, dist);
+    return vec4f(mix(vec3f(checker), vec3f(0.3), fog), 1.0);
 }
