@@ -40,6 +40,7 @@ async function main() {
             targets: [{ format: presentationFormat }],
         },
     });
+
     const renderPassDescriptor = {
         label: 'our basic canvas renderPass',
         colorAttachments: [
@@ -51,6 +52,21 @@ async function main() {
             },
         ],
     };
+
+    const timeBuffer = device.createBuffer({
+        label: 'time uniform',
+        size: 4,
+        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    });
+
+    const bindGroup = device.createBindGroup({
+        label: 'time bind group',
+        layout: pipeline.getBindGroupLayout(0),
+        entries: [
+            { binding: 0, resource: { buffer: timeBuffer } },
+        ]
+    });
+
     function render() {
         // Get the current texture from the canvas context and
         // set it as the texture to render to.
@@ -63,14 +79,23 @@ async function main() {
         // make a render pass encoder to encode render specific commands
         const pass = encoder.beginRenderPass(renderPassDescriptor);
         pass.setPipeline(pipeline);
+        pass.setBindGroup(0, bindGroup);
         pass.draw(3);  // call our vertex shader 3 times
         pass.end();
 
         const commandBuffer = encoder.finish();
         device.queue.submit([commandBuffer]);
     }
-    render();
 
+    let lastTime = performance.now();
+    function frame(now) {
+        const dt = Math.min((now - lastTime) / 1000, 0.1)
+        lastTime = now
+        device.queue.writeBuffer(timeBuffer, 0, new Float32Array([now / 1000]))
+        render();
+        requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
 
 }
 
