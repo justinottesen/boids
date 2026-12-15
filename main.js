@@ -65,7 +65,7 @@ async function main() {
 
     const cameraBuffer = device.createBuffer({
         label: 'camera uniform',
-        size: 64,
+        size: 144,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
@@ -147,7 +147,11 @@ async function main() {
 
         const view = mat4.lookAt(p, vec3.add(p, forward), [0, 1, 0]);
         const viewProj = mat4.multiply(projection, view);
-        device.queue.writeBuffer(cameraBuffer, 0, viewProj);
+        const cameraData = new Float32Array(36);
+        cameraData.set(viewProj, 0);
+        cameraData.set(mat4.inverse(viewProj), 16);
+        cameraData.set(p, 32);
+        device.queue.writeBuffer(cameraBuffer, 0, cameraData);
 
         render();
         requestAnimationFrame(frame);

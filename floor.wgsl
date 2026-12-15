@@ -1,10 +1,16 @@
-const FLOOR_HALF_SIZE = 200.0;
+struct Camera {
+    viewProj: mat4x4f,
+    invViewProj: mat4x4f,
+    position: vec3f,
+};
+@group(0) @binding(0) var<uniform> camera: Camera;
 
-@group(0) @binding(0) var<uniform> viewProj: mat4x4f;
+const SKY = vec3f(0.5, 0.8, 0.9);
+const FOG_DENSITY = 0.004;
 
 struct VSOutput {
     @builtin(position) position: vec4f,
-    @location(0) worldPos: vec3f,
+    @location(0) clip: vec2f,
 }
 
 @vertex fn vs(@builtin(vertex_index) vertexIndex: u32) -> VSOutput {
@@ -15,15 +21,35 @@ struct VSOutput {
     let c = corners[vertexIndex];
 
     var out: VSOutput;
-    out.worldPos = vec3f(c.x, 0.0, c.y) * FLOOR_HALF_SIZE;
-    out.position = viewProj * vec4f(out.worldPos, 1.0);
+    out.position = vec4f(c, 0.0, 1.0);
+    out.clip = c;
     return out;
 }
 
 @fragment fn fs(in: VSOutput) -> @location(0) vec4f {
-    let cell = floor(in.worldPos.xz);
+    // The line of sight through this pixel.
+    let farPoint = camera.invViewProj * vec4f(in.clip, 1.0, 1.0);
+    let dir = normalize(farPoint.xyz / farPoint.w - camera.position);
+
+    // Where that line meets the floor (y = 0).
+    let t = -camera.position.y / dir.y;
+    let hit = camera.position.xz + dir.xz * t;
+
+    // How much floor a single pixel covers at that spot.
+    let footprint = max(length(dpdx(hit)), length(dpdy(hit)));
+
+    if (t <= 0.0) {
+        return vec4f(SKY, 1.0);   // the floor is behind us: this pixel is sky
+    }
+
+    let cell = floor(hit);
     let checker = abs(cell.x + cell.y) % 2.0;
-    let dist = 1.0 / in.position.w;
-    let fog = smoothstep(20.0, 150.0, dist);
-    return vec4f(mix(vec3f(checker), vec3f(0.3), fog), 1.0);
+
+    // Tiles smaller than a pixel fade to mid-grey, the average of black and white.
+    let detail = 1.0 - smoothstep(0.25, 1.0, footprint);
+    let ground = vec3f(mix(SKY, vec3f(checker), detail));
+
+    // Haze: blend into the sky close to the horizon.
+    let fog = 1.0 - exp(-t * FOG_DENSITY);
+    return vec4f(mix(ground, SKY, fog), 1.0);
 }
