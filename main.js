@@ -144,6 +144,7 @@ async function main() {
         if (keys.has('KeyA')) vec3.addScaled(p, right, -step, p);
         if (keys.has('Space')) p[1] += step;
         if (keys.has('ShiftLeft')) p[1] -= step;
+        p[1] = Math.max(1, p[1])
 
         const view = mat4.lookAt(p, vec3.add(p, forward), [0, 1, 0]);
         const viewProj = mat4.multiply(projection, view);
