@@ -1,6 +1,6 @@
 // Using https://webgpufundamentals.org/, the first tutorial on https://webgpu.org/ as a reference
 
-import { mat4 } from 'https://wgpu-matrix.org/dist/3.x/wgpu-matrix.module.js';
+import { mat4, vec3 } from 'https://wgpu-matrix.org/dist/3.x/wgpu-matrix.module.js';
 
 // Fetch a WGSL file that sits next to this script.
 async function loadShader(name) {
@@ -98,6 +98,28 @@ async function main() {
     }
 
     let lastTime = performance.now();
+
+    const camera = {
+        position: vec3.create(0, 1.7, 0),
+        yaw: 0,
+        pitch: 0,
+    };
+
+    const keys = new Set();
+    window.addEventListener('keydown', e => keys.add(e.code));
+    window.addEventListener('keyup', e => keys.delete(e.code));
+    window.addEventListener('blur', () => keys.clear());
+
+    canvas.addEventListener('click', () => canvas.requestPointerLock());
+    canvas.addEventListener('mousemove', e => {
+        if (document.pointerLockElement !== canvas) { return; }
+        const sensitivity = 0.002;
+        camera.yaw -= e.movementX * sensitivity
+        camera.pitch -= e.movementY * sensitivity
+        const limit = Math.PI / 2 - 0.001;
+        camera.pitch = Math.max(-limit, Math.min(limit, camera.pitch));
+    })
+
     function frame(now) {
         const dt = Math.min((now - lastTime) / 1000, 0.1)
         lastTime = now
@@ -107,11 +129,23 @@ async function main() {
             canvas.width / canvas.height,
             0.1, 500
         );
-        const view = mat4.lookAt(
-            [0, 1.7, 0],  // Camera position
-            [0, 1.7, -1],  // What camera looks at
-            [0, 1, 0],  // Which way is up
-        );
+        const forward = [
+            -Math.sin(camera.yaw) * Math.cos(camera.pitch),
+            Math.sin(camera.pitch),
+            -Math.cos(camera.yaw) * Math.cos(camera.pitch),
+        ]
+        const right = [Math.cos(camera.yaw), 0, -Math.sin(camera.yaw)];
+
+        const step = 5 * dt;
+        const p = camera.position;
+        if (keys.has('KeyW')) vec3.addScaled(p, forward, step, p);
+        if (keys.has('KeyS')) vec3.addScaled(p, forward, -step, p);
+        if (keys.has('KeyD')) vec3.addScaled(p, right, step, p);
+        if (keys.has('KeyA')) vec3.addScaled(p, right, -step, p);
+        if (keys.has('Space')) p[1] += step;
+        if (keys.has('ShiftLeft')) p[1] -= step;
+
+        const view = mat4.lookAt(p, vec3.add(p, forward), [0, 1, 0]);
         const viewProj = mat4.multiply(projection, view);
         device.queue.writeBuffer(cameraBuffer, 0, viewProj);
 
