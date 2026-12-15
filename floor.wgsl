@@ -1,5 +1,7 @@
 const FLOOR_HALF_SIZE = 50.0;
 
+@group(0) @binding(0) var<uniform> viewProj: mat4x4f;
+
 struct VSOutput {
     @builtin(position) position: vec4f,
     @location(0) worldPos: vec3f,
@@ -14,7 +16,7 @@ struct VSOutput {
 
     var out: VSOutput;
     out.worldPos = vec3f(c.x, 0.0, c.y) * FLOOR_HALF_SIZE;
-    out.position = vec4f(c, 0.0, 1.0);
+    out.position = viewProj * vec4f(out.worldPos, 1.0);
     return out;
 }
 

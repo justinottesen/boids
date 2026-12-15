@@ -1,5 +1,7 @@
 // Using https://webgpufundamentals.org/, the first tutorial on https://webgpu.org/ as a reference
 
+import { mat4 } from 'https://wgpu-matrix.org/dist/3.x/wgpu-matrix.module.js';
+
 // Fetch a WGSL file that sits next to this script.
 async function loadShader(name) {
     const response = await fetch(new URL(name, import.meta.url));
@@ -54,12 +56,26 @@ async function main() {
         colorAttachments: [
             {
                 // view: <- to be filled out when we render
-                clearValue: [0.3, 0.3, 0.3, 1],
+                clearValue: [0.5, 0.8, 0.9, 1],
                 loadOp: 'clear',
                 storeOp: 'store',
             },
         ],
     };
+
+    const cameraBuffer = device.createBuffer({
+        label: 'camera uniform',
+        size: 64,
+        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    });
+
+    const bindGroup = device.createBindGroup({
+        label: 'camera bind group',
+        layout: pipeline.getBindGroupLayout(0),
+        entries: [
+            { binding: 0, resource: { buffer: cameraBuffer } },
+        ],
+    })
 
     function render() {
         // Get the current texture from the canvas context and
@@ -73,6 +89,7 @@ async function main() {
         // make a render pass encoder to encode render specific commands
         const pass = encoder.beginRenderPass(renderPassDescriptor);
         pass.setPipeline(pipeline);
+        pass.setBindGroup(0, bindGroup);
         pass.draw(6);
         pass.end();
 
@@ -84,6 +101,20 @@ async function main() {
     function frame(now) {
         const dt = Math.min((now - lastTime) / 1000, 0.1)
         lastTime = now
+
+        const projection = mat4.perspective(
+            Math.PI / 3,
+            canvas.width / canvas.height,
+            0.1, 500
+        );
+        const view = mat4.lookAt(
+            [0, 1.7, 0],  // Camera position
+            [0, 1.7, -1],  // What camera looks at
+            [0, 1, 0],  // Which way is up
+        );
+        const viewProj = mat4.multiply(projection, view);
+        device.queue.writeBuffer(cameraBuffer, 0, viewProj);
+
         render();
         requestAnimationFrame(frame);
     }
