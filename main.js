@@ -51,6 +51,21 @@ async function main() {
         },
     });
 
+    const boidModule = device.createShaderModule({
+        label: 'boid shader',
+        code: await loadShader('boids.wgsl'),
+    });
+
+    const boidPipeline = device.createRenderPipeline({
+        label: 'boid pipeline',
+        layout: 'auto',
+        vertex: { module: boidModule },
+        fragment: {
+            module: boidModule,
+            targets: [{ format: presentationFormat }],
+        }
+    });
+
     const renderPassDescriptor = {
         label: 'our basic canvas renderPass',
         colorAttachments: [
@@ -69,13 +84,41 @@ async function main() {
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
+    const BOID_COUNT = 100;
+    const BOID_FLOATS = 8; // pos.xyz and vel.xyz with padding
+
+    const boidBuffers = [0, 1].map(i => device.createBuffer({
+        label: `boids ${i}`,
+        size: BOID_COUNT * BOID_FLOATS * 4,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    }));
+
+    const initial = new Float32Array(BOID_COUNT * BOID_FLOATS);
+    for (let i = 0; i < BOID_COUNT; i++) {
+        const o = i * BOID_FLOATS;
+        initial[o + 0] = (Math.random() - 0.5) * 20;   // x
+        initial[o + 1] = 2 + Math.random() * 8;        // y, above the floor
+        initial[o + 2] = -5 - Math.random() * 20;      // z, in front of the camera
+        // velocity goes in o+4..o+6 once things move
+    }
+    device.queue.writeBuffer(boidBuffers[0], 0, initial)
+
     const bindGroup = device.createBindGroup({
         label: 'camera bind group',
         layout: pipeline.getBindGroupLayout(0),
         entries: [
             { binding: 0, resource: { buffer: cameraBuffer } },
         ],
-    })
+    });
+
+    const boidBindGroup = device.createBindGroup({
+        label: 'boid bind group',
+        layout: boidPipeline.getBindGroupLayout(0),
+        entries: [
+            { binding: 0, resource: { buffer: cameraBuffer } },
+            { binding: 1, resource: { buffer: boidBuffers[0] } }
+        ],
+    });
 
     function render() {
         // Get the current texture from the canvas context and
@@ -91,6 +134,9 @@ async function main() {
         pass.setPipeline(pipeline);
         pass.setBindGroup(0, bindGroup);
         pass.draw(6);
+        pass.setPipeline(boidPipeline);
+        pass.setBindGroup(0, boidBindGroup);
+        pass.draw(3, BOID_COUNT);
         pass.end();
 
         const commandBuffer = encoder.finish();
