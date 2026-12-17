@@ -1,7 +1,31 @@
 <!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boids</title>
 <style>
     html, body { margin: 0; height: 100%; }
     canvas { display: block; width: 100%; height: 100%; }
+    #unsupported {
+        position: fixed;
+        top: 40%;
+        left: 0;
+        right: 0;
+        margin: 0;
+        padding: 0 1em;
+        text-align: center;
+        font: 1.1rem system-ui, sans-serif;
+    }
 </style>
 <canvas></canvas>
+<p id="unsupported" hidden>
+    This demo needs WebGPU, which this browser doesn't support or has turned off.
+    Try a recent version of Chrome, Edge or Safari.
+</p>
+<script type="module">
+    // Tell visitors why the page is blank when their browser can't run WebGPU.
+    const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
+    if (!adapter) {
+        document.getElementById('unsupported').hidden = false;
+    }
+</script>
 <script type="module" src="main.js"></script>
