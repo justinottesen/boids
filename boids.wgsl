@@ -21,7 +21,14 @@ struct Boid {
         vec3f(-0.15, -0.15, 0.0),
         vec3f( 0.15, -0.15, 0.0),
     );
-    let world = boids[boidIndex].pos + shape[vertexIndex];
+    let boid = boids[boidIndex];
+    let corner = shape[vertexIndex];
+
+    let forward = normalize(boid.vel);
+    let toCamera = normalize(camera.position - boid.pos);
+    let side = normalize(cross(forward, toCamera));
+
+    let world = boid.pos + forward * corner.y + side * corner.x;
     return camera.viewProj * vec4f(world, 1.0);
 }
 
