@@ -66,6 +66,17 @@ async function main() {
         }
     });
 
+    const simModule = device.createShaderModule({
+        label: 'simulation shader',
+        code: await loadShader('simulate.wgsl'),
+    });
+
+    const simPipeline = device.createComputePipeline({
+        label: 'simulation pipeline',
+        layout: 'auto',
+        compute: { module: simModule },
+    });
+
     const renderPassDescriptor = {
         label: 'our basic canvas renderPass',
         colorAttachments: [
@@ -93,13 +104,21 @@ async function main() {
         usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     }));
 
+    const simBuffer = device.createBuffer({
+        label: 'simulation uniuform',
+        size: 4,
+        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    });
+
     const initial = new Float32Array(BOID_COUNT * BOID_FLOATS);
     for (let i = 0; i < BOID_COUNT; i++) {
         const o = i * BOID_FLOATS;
         initial[o + 0] = (Math.random() - 0.5) * 20;   // x
         initial[o + 1] = 2 + Math.random() * 8;        // y, above the floor
         initial[o + 2] = -5 - Math.random() * 20;      // z, in front of the camera
-        // velocity goes in o+4..o+6 once things move
+        initial[o + 4] = (Math.random() - 0.5) * 6;
+        initial[o + 5] = (Math.random() - 0.5) * 6;
+        initial[o + 6] = (Math.random() - 0.5) * 6;
     }
     device.queue.writeBuffer(boidBuffers[0], 0, initial)
 
@@ -111,14 +130,26 @@ async function main() {
         ],
     });
 
-    const boidBindGroup = device.createBindGroup({
-        label: 'boid bind group',
+    const boidBindGroups = boidBuffers.map((buffer, i) => device.createBindGroup({
+        label: `boid render bind group ${i}`,
         layout: boidPipeline.getBindGroupLayout(0),
         entries: [
             { binding: 0, resource: { buffer: cameraBuffer } },
-            { binding: 1, resource: { buffer: boidBuffers[0] } }
+            { binding: 1, resource: { buffer: buffer } }
         ],
-    });
+    }));
+
+    const simBindGroups = [0, 1].map(i => device.createBindGroup({
+        label: `simulation bind group ${i}`,
+        layout: simPipeline.getBindGroupLayout(0),
+        entries: [
+            { binding: 0, resource: { buffer: simBuffer } },
+            { binding: 1, resource: { buffer: boidBuffers[i] } },
+            { binding: 2, resource: { buffer: boidBuffers[1 - i] } },
+        ],
+    }));
+
+    let current = 0;
 
     function render() {
         // Get the current texture from the canvas context and
@@ -129,13 +160,20 @@ async function main() {
         // make a command encoder to start encoding commands
         const encoder = device.createCommandEncoder({ label: 'our encoder' });
 
+        const simPass = encoder.beginComputePass({ label: `simulation pass` });
+        simPass.setPipeline(simPipeline);
+        simPass.setBindGroup(0, simBindGroups[current]);
+        simPass.dispatchWorkgroups(Math.ceil(BOID_COUNT / 64));
+        simPass.end();
+        current = 1 - current;
+
         // make a render pass encoder to encode render specific commands
         const pass = encoder.beginRenderPass(renderPassDescriptor);
         pass.setPipeline(pipeline);
         pass.setBindGroup(0, bindGroup);
         pass.draw(6);
         pass.setPipeline(boidPipeline);
-        pass.setBindGroup(0, boidBindGroup);
+        pass.setBindGroup(0, boidBindGroups[current]);
         pass.draw(3, BOID_COUNT);
         pass.end();
 
@@ -199,6 +237,7 @@ async function main() {
         cameraData.set(mat4.inverse(viewProj), 16);
         cameraData.set(p, 32);
         device.queue.writeBuffer(cameraBuffer, 0, cameraData);
+        device.queue.writeBuffer(simBuffer, 0, new Float32Array([dt]));
 
         render();
         requestAnimationFrame(frame);
