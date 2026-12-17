@@ -33,5 +33,5 @@ struct Boid {
 }
 
 @fragment fn fs() -> @location(0) vec4f {
-    return vec4f(0.1, 0.1, 0.15, 1.0);
+    return vec4f(0, 0, 0.3, 1.0);
 }

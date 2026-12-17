@@ -43,11 +43,11 @@ struct VSOutput {
     }
 
     let cell = floor(hit);
-    let checker = abs(cell.x + cell.y) % 2.0;
+    let checker = vec3f(mix(vec3f(0.0039, 0.3922, 0.0118), vec3f(0.2196, 0.5020, 0.0157), abs(cell.x + cell.y) % 2.0));
 
     // Tiles smaller than a pixel fade to mid-grey, the average of black and white.
     let detail = 1.0 - smoothstep(0.25, 1.0, footprint);
-    let ground = vec3f(mix(SKY, vec3f(checker), detail));
+    let ground = vec3f(mix(SKY, checker, detail));
 
     // Haze: blend into the sky close to the horizon.
     let fog = 1.0 - exp(-t * FOG_DENSITY);

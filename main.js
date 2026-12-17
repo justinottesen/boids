@@ -106,7 +106,7 @@ async function main() {
 
     const simBuffer = device.createBuffer({
         label: 'simulation uniuform',
-        size: 4,
+        size: 16,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
@@ -237,7 +237,7 @@ async function main() {
         cameraData.set(mat4.inverse(viewProj), 16);
         cameraData.set(p, 32);
         device.queue.writeBuffer(cameraBuffer, 0, cameraData);
-        device.queue.writeBuffer(simBuffer, 0, new Float32Array([dt]));
+        device.queue.writeBuffer(simBuffer, 0, new Float32Array([p[0], p[1], p[2], dt]));
 
         render();
         requestAnimationFrame(frame);
